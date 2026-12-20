@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 from hashlib import sha256
 
 from .customs_validate import DeclarationDraft, extract_booking_codes, validate_declaration_draft
@@ -6,6 +7,8 @@ from .invoice_split import split_by_weights
 from .models import BookingRecord, ContainerPlan, Stage
 from .port_adapter import MockPortAdapter
 from .state_machine import OrderMachine
+from .warehouse_cutoff import WarehousePlanStore, classify_cutoff_risk, parse_cutoff_time
+from .gateout_seal import DepartureRecord, SealPhotoEvent, match_seal_photos, verify_departure_evidence
 
 
 def main() -> None:
@@ -42,6 +45,25 @@ def main() -> None:
     print("Customs", result)
     if not result.ok:
         raise RuntimeError("Invalid draft")
+
+    now = datetime(2030, 12, 20, 10)
+    token = parse_cutoff_time("CUT 12H 20/12", now.date())
+    if token is None:
+        raise RuntimeError("Missing demo cutoff")
+    store = WarehousePlanStore()
+    try:
+        rows = [{"container_no": c, "cutoff": token.cutoff_at.isoformat()} for c in containers]
+        revision = store.upsert_rows(rows, expected_revision=0)
+        print("Warehouse", revision, classify_cutoff_risk(token.cutoff_at, None, now))
+    finally:
+        store.close()
+
+    record = DepartureRecord(containers[0], now - timedelta(hours=1), None, now,
+                             "DEMO-PORT", booking)
+    print("Gate-out", verify_departure_evidence(record, now))
+    expected = dict(zip(containers, ("DEMO-SEAL-A", "DEMO-SEAL-B")))
+    photo = SealPhotoEvent("DEMO-PHOTO", containers[0], "DEMO-SEAL-A", now)
+    print("Seal photos", match_seal_photos(expected, [photo]))
 
 
 if __name__ == "__main__":
