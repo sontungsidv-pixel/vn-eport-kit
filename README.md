@@ -1,12 +1,13 @@
 # vn-eport-kit
 
 An offline Python example for following an ePort order from a booking to an
-equipment interchange receipt (EIR). The demo uses one synthetic container,
-`DEMO1234567`. It makes no network calls and moves no money.
+equipment interchange receipt (EIR). Version 0.2.0 also demonstrates invoice
+reconciliation and draft declaration checks using synthetic data.
+The demo makes no network calls and moves no money.
 
 Python 3.10+ · MIT · Zero runtime dependencies
 
-## Run locally
+## Quickstart
 
 From the repository root, install in an activated virtual environment and run
 the demo and tests. Installation may fetch build and test tools.
@@ -21,7 +22,43 @@ For an offline checkout with pytest already available, skip installation.
 Set `$env:PYTHONPATH='src'` in PowerShell or `export PYTHONPATH=src` in a
 POSIX shell, then run the same demo and test commands.
 
-The demo ends at `EIR_CREATED` and allocates 100001 VND as 66667 and 33334 VND.
+The order reaches `EIR_CREATED` and splits 100001 VND into 66667 and 33334 VND.
+A separate two-container example records one simulated delivery in memory
+and prints the declaration check result.
+
+## Modules
+
+| Module | Purpose |
+| --- | --- |
+| `models`, `state_machine`, `port_adapter` | Order records, state transitions and mock port operations |
+| `qr_verify` | Structural payment QR checks |
+| `invoice_split` | Parse VND and allocate integer shares |
+| `invoice_ledger` | Check invoice arithmetic, reconcile containers and store allocations in SQLite |
+| `customs_validate` | Extract booking codes and check declaration fields locally |
+
+Use `verify_invoice_totals` before allocation. VAT is a whole percent of
+subtotal less discount, with up to 2 VND deviation. Equal positive discount
+and VAT are ambiguous. Both may be zero. `reconcile_invoices` returns sorted
+container lists for missing, repeated and unexpected (`mismatched`) codes.
+
+`InvoiceLedger()` uses memory. Pass a file path for persistent WAL storage.
+Call `save_allocations(source_sha256, amounts)` with globally unique delivery
+keys and check the sum against the invoice first. Once `mark_sent(key, status)`
+records any status, only an identical allocation map for that source can
+be saved again. Call `close()` when finished. The caller supplies the source
+digest and delivery evidence.
+
+`extract_booking_codes` recognizes Booking or BKG labels and returns an empty
+list for missing or conflicting codes. Custom regexes capture the code in
+group 1. Drafts expect one seal per container. A check digit mismatch produces
+a warning. Use `validate_container_no(value, verify_check_digit=True)` for
+strict ISO 6346 digit checks. These checks cannot establish official acceptance.
+
+## Skills
+
+- [ePort workflow](skills/eport-workflow/SKILL.md) covers order and payment evidence.
+- [Invoice reconciliation](skills/invoice-reconcile/SKILL.md) covers discrepancies and partial delivery.
+- [Customs declaration](skills/customs-declaration/SKILL.md) covers draft review before filing.
 
 ## Architecture
 
@@ -73,4 +110,8 @@ See the [workflow skill](skills/eport-workflow/SKILL.md).
 Bộ công cụ minh họa quy trình ePort ngoại tuyến bằng dữ liệu giả, từ báo giá
 đến kiểm tra QR, xác nhận thanh toán, đối chiếu EIR và chia tiền VND.
 Khi kết quả gửi đơn hoặc yêu cầu QR chưa rõ, quy trình dừng để đối chiếu.
-Trạng thái chỉ được lưu trong bộ nhớ của từng phiên.
+Trạng thái đơn hàng nằm trong bộ nhớ của từng phiên. Bản 0.2.0 bổ sung
+đối chiếu hóa đơn và lưu phân bổ bằng SQLite trong bộ nhớ hoặc trên đĩa.
+Khi đã ghi trạng thái gửi cho một phần hóa đơn, sổ sẽ chặn thay đổi phân bổ.
+Mô-đun kiểm tra bản nháp rà soát booking, container, chì hải quan, trọng lượng
+và số kiện. Demo không gửi hóa đơn hay nộp tờ khai.
