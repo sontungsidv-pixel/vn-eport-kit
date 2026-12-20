@@ -1,11 +1,17 @@
 # vn-eport-kit
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](pyproject.toml)
+[![Tests](https://img.shields.io/badge/pytest-99%20passed-brightgreen.svg)](tests)
+
 An offline Python example for following an ePort order from a booking to an
 equipment interchange receipt (EIR). Version 0.3.0 adds warehouse cutoff,
 departure evidence and seal photo checks to the invoice and declaration examples.
 The demo makes no network calls and moves no money.
 
 Python 3.10+ · MIT · Zero runtime dependencies
+
+![vn-eport-kit demo](assets/demo.gif)
 
 ## Quickstart
 
